@@ -432,7 +432,6 @@ class MainActivity : Activity() {
             canvas.drawText(subtitle, titleX, titleY + height * 0.075f, sub)
         }
         canvas.drawText("WAHII DIGITAL STUDIO", titleX, height * 0.91f,
-        canvas.drawText("WAHII DIGITAL STUDIO", titleX, height * 0.91f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; alpha = 210; textSize = width * 0.022f })
         editedBitmap = bitmap
         preview?.setImageBitmap(bitmap)
