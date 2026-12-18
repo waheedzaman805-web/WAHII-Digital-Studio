@@ -41,6 +41,9 @@ class MainActivity : Activity() {
     private var editedBitmap: Bitmap? = null
     private var preview: ImageView? = null
     private var brightnessValue = 0
+    private var contrastValue = 100
+    private var saturationValue = 100
+    private var warmthValue = 0
     private var grayscale = false
     private var overlayText = ""
     private var isGraphicMode = false
@@ -119,50 +122,52 @@ class MainActivity : Activity() {
     }
 
     private fun showPhotoEditor() {
-        baseScreen("Photo Editor")
-        addText("Import a photo, make edits and export a copy.", 13f, Color.LTGRAY, false, 0, 12)
-        preview = ImageView(this).apply {
-            setBackgroundColor(panel)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            adjustViewBounds = true
-            contentDescription = "Photo editing preview"
-        }
-        root.addView(preview, LinearLayout.LayoutParams(-1, dp(300)).apply { bottomMargin = dp(12) })
-        addAction("Choose photo from Gallery") { choosePhoto() }
-        addText("Brightness", 14f, soft, true, 0, 4)
-        val seek = SeekBar(this).apply {
-            max = 200
-            progress = 100
-            progressTintList = android.content.res.ColorStateList.valueOf(gold)
-            thumbTintList = android.content.res.ColorStateList.valueOf(gold)
-        }
-        root.addView(seek, LinearLayout.LayoutParams(-1, dp(42)))
-        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, value: Int, fromUser: Boolean) {
-                if (fromUser && originalBitmap != null) {
-                    brightnessValue = value - 100
-                    renderEdits()
-                }
-            }
-            override fun onStartTrackingTouch(s: SeekBar?) {}
-            override fun onStopTrackingTouch(s: SeekBar?) {}
-        })
+        baseScreen("PHOTO STUDIO")
+        addText("Offline photo editor • Light, colour, filters and transform", 13f, Color.LTGRAY, false, 0, 12)
+        preview = ImageView(this).apply { setBackgroundColor(Color.BLACK); scaleType = ImageView.ScaleType.FIT_CENTER; adjustViewBounds = true }
+        root.addView(preview, LinearLayout.LayoutParams(-1, dp(285)).apply { bottomMargin = dp(12) })
+        addAction("＋ Import Photo") { choosePhoto() }
+        addText("LIGHT & COLOUR", 12f, gold, true, 0, 6)
+        addEditorSlider("Brightness", -100, 100, brightnessValue) { brightnessValue = it; renderEdits() }
+        addEditorSlider("Contrast", 0, 200, contrastValue) { contrastValue = it; renderEdits() }
+        addEditorSlider("Saturation", 0, 200, saturationValue) { saturationValue = it; renderEdits() }
+        addEditorSlider("Warmth", -100, 100, warmthValue) { warmthValue = it; renderEdits() }
+        addText("QUICK FILTERS", 12f, gold, true, 0, 6)
+        addAction("Black & White") { grayscale = true; renderEdits() }
+        addAction("Vivid") { grayscale = false; saturationValue = 155; contrastValue = 118; renderEdits() }
+        addAction("Matte") { grayscale = false; saturationValue = 75; contrastValue = 88; brightnessValue = 8; renderEdits() }
+        addAction("Reset Adjustments") { brightnessValue = 0; contrastValue = 100; saturationValue = 100; warmthValue = 0; grayscale = false; overlayText = ""; renderEdits(); showPhotoEditor() }
+        addText("TRANSFORM & TEXT", 12f, gold, true, 0, 6)
         addAction("Rotate 90°") { rotatePhoto() }
         addAction("Crop to Square") { cropSquare() }
-        addAction("Black & White: Toggle") { grayscale = !grayscale; renderEdits() }
-        addAction("Add Text") { askOverlayText() }
-        addAction("Save Edited Photo") { savePhoto() }
-        addAction("Reset Edits") {
-            brightnessValue = 0
-            grayscale = false
-            overlayText = ""
-            seek.progress = 100
-            renderEdits()
-        }
+        addAction("Flip Horizontal") { flipPhoto() }
+        addAction("Add Text Overlay") { askOverlayText() }
+        addAction("SAVE PHOTO") { savePhoto() }
         addAction("Back to Home") { showHome() }
         renderEdits()
     }
 
+    private fun addEditorSlider(label: String, min: Int, max: Int, initial: Int, changed: (Int) -> Unit) {
+        val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val name = TextView(this).apply { text = label; textSize = 13f; setTextColor(soft) }
+        val value = TextView(this).apply { text = initial.toString(); textSize = 12f; setTextColor(gold); gravity = Gravity.END }
+        line.addView(name, LinearLayout.LayoutParams(0, dp(26), 1f)); line.addView(value, LinearLayout.LayoutParams(dp(44), dp(26)))
+        root.addView(line)
+        val seek = SeekBar(this).apply { max = max - min; progress = (initial - min).coerceIn(0, max); progressTintList = android.content.res.ColorStateList.valueOf(gold); thumbTintList = android.content.res.ColorStateList.valueOf(gold) }
+        root.addView(seek, LinearLayout.LayoutParams(-1, dp(38)))
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { val v = p + min; value.text = v.toString(); if (fromUser && originalBitmap != null) changed(v) }
+            override fun onStartTrackingTouch(s: SeekBar?) {}
+            override fun onStopTrackingTouch(s: SeekBar?) {}
+        })
+    }
+
+    private fun flipPhoto() {
+        val source = originalBitmap ?: return noPhoto()
+        val matrix = android.graphics.Matrix().apply { preScale(-1f, 1f) }
+        originalBitmap = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+        renderEdits()
+    }
 
     private fun showGraphicDesign() {
         baseScreen("Graphic Design")
@@ -335,41 +340,21 @@ class MainActivity : Activity() {
     }
 
     private fun renderEdits() {
-        val source = originalBitmap ?: run {
-            preview?.setImageDrawable(null)
-            return
-        }
-        val output = source.copy(Bitmap.Config.ARGB_8888, true)
-        val canvas = Canvas(output)
-        if (brightnessValue != 0 || grayscale) {
-            val matrix = ColorMatrix()
-            if (grayscale) matrix.setSaturation(0f)
-            val values = floatArrayOf(
-                1f, 0f, 0f, 0f, brightnessValue.toFloat(),
-                0f, 1f, 0f, 0f, brightnessValue.toFloat(),
-                0f, 0f, 1f, 0f, brightnessValue.toFloat(),
-                0f, 0f, 0f, 1f, 0f
-            )
-            val brightness = ColorMatrix(values)
-            if (grayscale) matrix.postConcat(brightness) else matrix.set(brightness)
-            val paint = Paint().apply { colorFilter = ColorMatrixColorFilter(matrix) }
-            val filtered = Bitmap.createBitmap(output.width, output.height, Bitmap.Config.ARGB_8888)
-            Canvas(filtered).drawBitmap(output, 0f, 0f, paint)
-            editedBitmap = filtered
-        } else {
-            editedBitmap = output
-        }
-        val current = editedBitmap ?: output
+        val source = originalBitmap ?: run { preview?.setImageDrawable(null); return }
+        val output = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+        val saturation = if (grayscale) 0f else saturationValue / 100f
+        val matrix = ColorMatrix().apply { setSaturation(saturation) }
+        val contrast = contrastValue / 100f
+        val shift = 128f * (1f - contrast) + brightnessValue
+        val tone = ColorMatrix(floatArrayOf(contrast,0f,0f,0f,shift + warmthValue, 0f,contrast,0f,0f,shift, 0f,0f,contrast,0f,shift - warmthValue, 0f,0f,0f,1f,0f))
+        matrix.postConcat(tone)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter = ColorMatrixColorFilter(matrix) }
+        Canvas(output).drawBitmap(source, 0f, 0f, paint)
         if (overlayText.isNotBlank()) {
-            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = (current.width * 0.075f).coerceIn(28f, 100f)
-                setShadowLayer(5f, 2f, 2f, Color.BLACK)
-                typeface = android.graphics.Typeface.create("sans-serif-bold", android.graphics.Typeface.BOLD)
-            }
-            Canvas(current).drawText(overlayText, 24f, current.height - 36f, textPaint)
+            val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = (output.width * 0.075f).coerceIn(28f, 100f); setShadowLayer(5f, 2f, 2f, Color.BLACK); typeface = android.graphics.Typeface.create("sans-serif-bold", android.graphics.Typeface.BOLD) }
+            Canvas(output).drawText(overlayText, 24f, output.height - 36f, tp)
         }
-        preview?.setImageBitmap(current)
+        editedBitmap = output; preview?.setImageBitmap(output)
     }
 
     private fun rotatePhoto() {
