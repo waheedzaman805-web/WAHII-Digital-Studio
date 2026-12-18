@@ -485,12 +485,8 @@ class MainActivity : Activity() {
     private fun screenTitleForGraphic(): String = graphicWorkspace
 
     private fun renderGraphic() {
-        val width = if (graphicFormat == "Story / Reel") 720 else 1080
-        val height = when (graphicFormat) {
-            "Story / Reel" -> 1280
-            "Landscape Banner" -> 608
-            else -> 1080
-        }
+        val width = when (graphicFormat) { "Story / Reel" -> 720; "Landscape Banner" -> 1280; else -> 1080 }
+        val height = when (graphicFormat) { "Story / Reel" -> 1280; "Landscape Banner" -> 720; else -> 1080 }
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         if (graphicTransparent) canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR) else canvas.drawColor(graphicBackground)
