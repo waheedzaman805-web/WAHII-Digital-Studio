@@ -43,6 +43,11 @@ class MainActivity : Activity() {
     private var brightnessValue = 0
     private var grayscale = false
     private var overlayText = ""
+    private var isGraphicMode = false
+    private var graphicBackground = Color.rgb(35, 35, 55)
+    private var graphicTitle = "YOUR TITLE"
+    private var graphicSubtitle = "Add your message here"
+    private var graphicFormat = "Square Post"
 
     private val sections = listOf(
         "Photo Editor" to "Edit photos with practical offline tools.",
@@ -102,7 +107,7 @@ class MainActivity : Activity() {
         baseScreen(name)
         addText(description, 16f, soft, false, 0, 18)
         when (name) {
-            "Thumbnail Maker", "Graphic Design", "Logo Maker", "3D Photo Studio" -> {
+            "Thumbnail Maker", "Logo Maker", "3D Photo Studio" -> {
                 addAction("Choose a photo") { choosePhoto() }
                 addText("This workspace is being developed in stages. Photo editing tools are available in Photo Editor.", 13f, Color.LTGRAY, false, 0, 12)
             }
@@ -158,7 +163,146 @@ class MainActivity : Activity() {
         renderEdits()
     }
 
-    private fun choosePhoto() {
+
+    private fun showGraphicDesign() {
+        baseScreen("Graphic Design")
+        addText("Create a square social post or promotional poster. Works offline.", 13f, Color.LTGRAY, false, 0, 12)
+        preview = ImageView(this).apply {
+            setBackgroundColor(panel)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+            contentDescription = "Graphic design preview"
+        }
+        root.addView(preview, LinearLayout.LayoutParams(-1, dp(320)).apply { bottomMargin = dp(12) })
+        addText("Canvas format", 15f, soft, true, 0, 5)
+        listOf("Square Post", "Story / Reel", "Landscape Banner").forEach { format ->
+            addAction(format) {
+                graphicFormat = format
+                renderGraphic()
+            }
+        }
+        addText("Background colour", 15f, soft, true, 0, 5)
+        listOf(
+            "Dark Navy" to Color.rgb(25, 35, 65),
+            "Black" to Color.rgb(20, 20, 20),
+            "Gold" to Color.rgb(145, 105, 20),
+            "Purple" to Color.rgb(75, 40, 105),
+            "Teal" to Color.rgb(20, 95, 95)
+        ).forEach { pair ->
+            addAction(pair.first) { graphicBackground = pair.second; renderGraphic() }
+        }
+        addAction("Add / Change Background Photo") { choosePhoto() }
+        addAction("Remove Background Photo") {
+            originalBitmap = null
+            renderGraphic()
+        }
+        addText("Main heading", 14f, soft, true, 0, 4)
+        val titleInput = EditText(this).apply {
+            setText(graphicTitle)
+            hint = "Enter heading"
+            setTextColor(soft)
+            setHintTextColor(Color.LTGRAY)
+            setBackgroundColor(panel)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        root.addView(titleInput, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(8) })
+        addText("Subtitle / details", 14f, soft, true, 0, 4)
+        val subtitleInput = EditText(this).apply {
+            setText(graphicSubtitle)
+            hint = "Enter supporting text"
+            setTextColor(soft)
+            setHintTextColor(Color.LTGRAY)
+            setBackgroundColor(panel)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        root.addView(subtitleInput, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(10) })
+        addAction("Update Design Preview") {
+            graphicTitle = titleInput.text.toString()
+            graphicSubtitle = subtitleInput.text.toString()
+            renderGraphic()
+        }
+        addAction("Save Design as PNG") {
+            graphicTitle = titleInput.text.toString()
+            graphicSubtitle = subtitleInput.text.toString()
+            saveGraphic()
+        }
+        addAction("Back to Home") { isGraphicMode = false; showHome() }
+        renderGraphic()
+    }
+
+    private fun renderGraphic() {
+        val width = if (graphicFormat == "Story / Reel") 720 else 1080
+        val height = when (graphicFormat) {
+            "Story / Reel" -> 1280
+            "Landscape Banner" -> 608
+            else -> 1080
+        }
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(graphicBackground)
+        val photo = originalBitmap
+        if (photo != null) {
+            val scale = maxOf(width.toFloat() / photo.width, height.toFloat() / photo.height)
+            val sw = photo.width * scale
+            val sh = photo.height * scale
+            val dst = android.graphics.RectF((width - sw) / 2f, (height - sh) / 2f, (width + sw) / 2f, (height + sh) / 2f)
+            val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(photo, null, dst, photoPaint)
+            canvas.drawRect(0f, height * 0.48f, width.toFloat(), height.toFloat(),
+                Paint().apply { color = Color.argb(175, 0, 0, 0) })
+        }
+        val accent = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gold }
+        canvas.drawRect(width * 0.08f, height * 0.12f, width * 0.92f, height * 0.125f, accent)
+        val heading = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = width * 0.085f
+            typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD)
+            setShadowLayer(4f, 2f, 2f, Color.BLACK)
+        }
+        val sub = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(245, 225, 165)
+            textSize = width * 0.038f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        }
+        val title = graphicTitle.ifBlank { "YOUR TITLE" }.take(32)
+        val subtitle = graphicSubtitle.ifBlank { "Add your message here" }.take(70)
+        val titleX = width * 0.09f
+        val titleY = height * if (photo != null) 0.72f else 0.55f
+        canvas.drawText(title, titleX, titleY, heading)
+        canvas.drawText(subtitle, titleX, titleY + height * 0.075f, sub)
+        canvas.drawText("WAHII DIGITAL STUDIO", titleX, height * 0.91f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; alpha = 210; textSize = width * 0.022f })
+        editedBitmap = bitmap
+        preview?.setImageBitmap(bitmap)
+    }
+
+    private fun saveGraphic() {
+        val bitmap = editedBitmap ?: return
+        try {
+            val name = "WAHII_Design_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.png"
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                if (Build.VERSION.SDK_INT >= 29) {
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/WAHII Digital Studio")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+            }
+            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Could not create design file")
+            contentResolver.openOutputStream(uri)?.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                ?: throw IllegalStateException("Could not write design file")
+            if (Build.VERSION.SDK_INT >= 29) {
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                contentResolver.update(uri, values, null, null)
+            }
+            Toast.makeText(this, "Design saved in Pictures/WAHII Digital Studio", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Could not save design: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+\n    private fun choosePhoto() {
         val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }
         try {
             startActivityForResult(Intent.createChooser(intent, "Choose an image"), 101)
