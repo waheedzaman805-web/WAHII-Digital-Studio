@@ -6,6 +6,10 @@ import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMuxer
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
@@ -29,6 +33,7 @@ import android.widget.VideoView
 import android.widget.MediaController
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FileInputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -225,6 +230,12 @@ class MainActivity : Activity() {
             } else Toast.makeText(this, "Import a video first.", Toast.LENGTH_SHORT).show()
         }
         addAction("Pause Video") { player.pause() }
+        addText("TRIM VIDEO (seconds)", 12f, gold, true, 0, 6)
+        trimStartInput = EditText(this).apply { hint = "Start time in seconds (e.g. 0)"; setText("0"); inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL; setTextColor(soft); setHintTextColor(Color.LTGRAY); setBackgroundColor(panel) }
+        root.addView(trimStartInput, LinearLayout.LayoutParams(-1, dp(50)).apply { bottomMargin = dp(8) })
+        trimEndInput = EditText(this).apply { hint = "End time in seconds (e.g. 10)"; inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL; setTextColor(soft); setHintTextColor(Color.LTGRAY); setBackgroundColor(panel) }
+        root.addView(trimEndInput, LinearLayout.LayoutParams(-1, dp(50)).apply { bottomMargin = dp(8) })
+        addAction("Export Trimmed MP4") { trimVideo() }
         addText("NEXT EDITING FEATURES", 12f, gold, true, 0, 6)
         addText("Trim / split timeline, transitions, audio tracks and MP4 export are still under development. This screen currently imports and previews local videos only.", 13f, soft, false, 0, 12)
         addAction("Back to Home") { showHome() }
@@ -232,6 +243,104 @@ class MainActivity : Activity() {
     }
 
     private var videoPreview: VideoView? = null
+    private var selectedVideoUri: Uri? = null
+    private var trimStartInput: EditText? = null
+    private var trimEndInput: EditText? = null
+
+
+    private fun trimVideo() {
+        val uri = selectedVideoUri ?: return Toast.makeText(this, "Import a video first.", Toast.LENGTH_SHORT).show()
+        val startSeconds = trimStartInput?.text?.toString()?.toDoubleOrNull() ?: 0.0
+        val endSeconds = trimEndInput?.text?.toString()?.toDoubleOrNull() ?: 0.0
+        if (startSeconds < 0.0 || endSeconds <= startSeconds) {
+            Toast.makeText(this, "Enter a valid start and end time.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        Toast.makeText(this, "Preparing trimmed video…", Toast.LENGTH_SHORT).show()
+        Thread {
+            val temp = File(cacheDir, "wahii_trim_${System.currentTimeMillis()}.mp4")
+            val extractor = MediaExtractor()
+            var muxer: MediaMuxer? = null
+            var muxerStarted = false
+            try {
+                extractor.setDataSource(this, uri, null)
+                val trackMap = HashMap<Int, Int>()
+                for (i in 0 until extractor.trackCount) {
+                    val format = extractor.getTrackFormat(i)
+                    val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
+                    if (mime.startsWith("video/") || mime.startsWith("audio/")) {
+                        trackMap[i] = -1
+                    }
+                }
+                if (trackMap.isEmpty()) throw IllegalStateException("No audio or video tracks found")
+                muxer = MediaMuxer(temp.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+                for (track in trackMap.keys.toList()) {
+                    val format = extractor.getTrackFormat(track)
+                    trackMap[track] = muxer.addTrack(format)
+                    extractor.selectTrack(track)
+                }
+                muxer.start()
+                muxerStarted = true
+                val info = MediaCodec.BufferInfo()
+                val buffer = java.nio.ByteBuffer.allocate(2 * 1024 * 1024)
+                val startUs = (startSeconds * 1_000_000.0).toLong()
+                val endUs = (endSeconds * 1_000_000.0).toLong()
+                var wroteSamples = 0
+                while (true) {
+                    val sampleTime = extractor.sampleTime
+                    if (sampleTime < 0 || sampleTime >= endUs) break
+                    val sourceTrack = extractor.sampleTrackIndex
+                    val targetTrack = trackMap[sourceTrack]
+                    if (targetTrack != null) {
+                        buffer.clear()
+                        val size = extractor.readSampleData(buffer, 0)
+                        if (size < 0) break
+                        if (sampleTime >= startUs) {
+                            info.set(0, size, sampleTime - startUs, extractor.sampleFlags)
+                            muxer.writeSampleData(targetTrack, buffer, info)
+                            wroteSamples++
+                        }
+                    }
+                    if (!extractor.advance()) break
+                }
+                if (wroteSamples == 0) throw IllegalStateException("No samples found in selected range")
+                muxer.stop()
+                muxerStarted = false
+                muxer.release()
+                muxer = null
+                extractor.release()
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val name = "WAHII_Trim_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4"
+                    val values = ContentValues().apply {
+                        put(MediaStore.Video.Media.DISPLAY_NAME, name)
+                        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                        put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/WAHII Digital Studio")
+                        put(MediaStore.Video.Media.IS_PENDING, 1)
+                    }
+                    val outUri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                        ?: throw IllegalStateException("Could not create output video")
+                    contentResolver.openOutputStream(outUri)?.use { output -> FileInputStream(temp).use { it.copyTo(output) } }
+                        ?: throw IllegalStateException("Could not write output video")
+                    values.clear()
+                    values.put(MediaStore.Video.Media.IS_PENDING, 0)
+                    contentResolver.update(outUri, values, null, null)
+                } else {
+                    val folder = File(getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES), "WAHII Digital Studio")
+                    if (!folder.exists()) folder.mkdirs()
+                    val target = File(folder, "WAHII_Trim_${System.currentTimeMillis()}.mp4")
+                    temp.copyTo(target, overwrite = true)
+                }
+                runOnUiThread { Toast.makeText(this, "Trimmed MP4 exported successfully.", Toast.LENGTH_LONG).show() }
+            } catch (e: Exception) {
+                try { extractor.release() } catch (_: Exception) {}
+                try { if (muxerStarted) muxer?.stop() } catch (_: Exception) {}
+                try { muxer?.release() } catch (_: Exception) {}
+                runOnUiThread { Toast.makeText(this, "Trim failed: ${e.message}", Toast.LENGTH_LONG).show() }
+            } finally {
+                temp.delete()
+            }
+        }.start()
+    }
 
     private fun showPhotoEditor() {
         baseScreen("PHOTO STUDIO")
@@ -476,7 +585,12 @@ class MainActivity : Activity() {
         if (requestCode == 102 && resultCode == RESULT_OK && data?.data != null) {
             val uri = data.data!!
             videoPreview?.apply {
+                selectedVideoUri = uri
                 setVideoURI(uri)
+                setOnPreparedListener { mediaPlayer ->
+                    val duration = mediaPlayer.duration / 1000
+                    if (trimEndInput?.text.isNullOrBlank()) trimEndInput?.setText(duration.toString())
+                }
                 setMediaController(MediaController(this@MainActivity).also { it.setAnchorView(this) })
                 tag = uri
                 Toast.makeText(this@MainActivity, "Video loaded. Use Play to preview.", Toast.LENGTH_SHORT).show()
