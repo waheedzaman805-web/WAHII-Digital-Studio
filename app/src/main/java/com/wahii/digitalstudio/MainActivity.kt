@@ -25,6 +25,8 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.VideoView
+import android.widget.MediaController
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -126,6 +128,7 @@ class MainActivity : Activity() {
 
     private fun openSection(name: String, description: String) {
         if (name == "Photo Editor") { showPhotoEditor(); return }
+        if (name == "Video Editor" || name == "3D Video Editor") { showVideoWorkspace(name); return }
         if (name == "Graphic Design" || name == "Logo Maker" || name == "Thumbnail Maker") { showGraphicDesign(name); return }
         baseScreen(name)
         addText(description, 16f, soft, false, 0, 18)
@@ -140,6 +143,32 @@ class MainActivity : Activity() {
         }
         addAction("Back to Home") { showHome() }
     }
+
+
+    private fun showVideoWorkspace(title: String) {
+        baseScreen(title.uppercase(Locale.US))
+        addText(if (title == "Video Editor") "Offline video selection and playback preview." else "3D product-video planning workspace. Video preview is available; 3D scene rendering and export are not yet implemented.", 13f, Color.LTGRAY, false, 0, 12)
+        val player = VideoView(this)
+        player.setBackgroundColor(Color.BLACK)
+        root.addView(player, LinearLayout.LayoutParams(-1, dp(230)).apply { bottomMargin = dp(12) })
+        addAction("＋ Import Video") {
+            val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "video/*" }
+            try { startActivityForResult(Intent.createChooser(intent, "Choose a video"), 102) }
+            catch (_: Exception) { Toast.makeText(this, "No video picker is available.", Toast.LENGTH_SHORT).show() }
+        }
+        addAction("Play Video") {
+            if (player.tag is Uri) {
+                player.start()
+            } else Toast.makeText(this, "Import a video first.", Toast.LENGTH_SHORT).show()
+        }
+        addAction("Pause Video") { player.pause() }
+        addText("NEXT EDITING FEATURES", 12f, gold, true, 0, 6)
+        addText("Trim / split timeline, transitions, audio tracks and MP4 export are still under development. This screen currently imports and previews local videos only.", 13f, soft, false, 0, 12)
+        addAction("Back to Home") { showHome() }
+        videoPreview = player
+    }
+
+    private var videoPreview: VideoView? = null
 
     private fun showPhotoEditor() {
         baseScreen("PHOTO STUDIO")
@@ -352,7 +381,7 @@ class MainActivity : Activity() {
     @Deprecated("Legacy result callback kept for Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 101 && resultCode == RESULT_OK && data?.data != null) {
+        if (requestCode == 102 && resultCode == RESULT_OK && data?.data != null) {\n            val uri = data.data!!\n            videoPreview?.apply {\n                setVideoURI(uri)\n                setMediaController(MediaController(this@MainActivity).also { it.setAnchorView(this) })\n                tag = uri\n                Toast.makeText(this@MainActivity, "Video loaded. Use Play to preview.", Toast.LENGTH_SHORT).show()\n            }\n        }\n        if (requestCode == 101 && resultCode == RESULT_OK && data?.data != null) {
             try {
                 val source = contentResolver.openInputStream(data.data!!)?.use {
                     val options = BitmapFactory.Options().apply { inSampleSize = 2 }
