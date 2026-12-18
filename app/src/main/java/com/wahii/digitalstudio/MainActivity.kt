@@ -56,6 +56,8 @@ class MainActivity : Activity() {
     private var graphicTitle = "YOUR TITLE"
     private var graphicSubtitle = "Add your message here"
     private var graphicFormat = "Square Post"
+    private var graphicMark = "✦"
+    private var graphicTransparent = false
 
     private val sections = listOf(
         "Photo Editor" to "Edit photos with practical offline tools.",
@@ -239,7 +241,7 @@ class MainActivity : Activity() {
             contentDescription = "Graphic design preview"
         }
         root.addView(preview, LinearLayout.LayoutParams(-1, dp(320)).apply { bottomMargin = dp(12) })
-        addText("Canvas format", 15f, soft, true, 0, 5)
+        addText(if (screenTitle == "Logo Maker") "Logo symbol" else if (screenTitle == "Thumbnail Maker") "Thumbnail canvas (16:9)" else "Canvas format", 15f, soft, true, 0, 5)\n        if (screenTitle == "Logo Maker") {\n            listOf("✦", "◆", "★", "●", "✿", "⚡", "➤", "♛").forEach { mark -> addAction("Use $mark") { graphicMark = mark; renderGraphic() } }\n            addAction("Transparent Background") { graphicTransparent = true; renderGraphic() }\n            addAction("Dark Gold Background") { graphicTransparent = false; graphicBackground = Color.rgb(23, 23, 23); renderGraphic() }\n        }\n        if (screenTitle == "Thumbnail Maker") {\n            listOf("Gaming Style" to Color.rgb(55, 15, 75), "Education Style" to Color.rgb(15, 45, 85), "Business Style" to Color.rgb(25, 25, 25), "News Style" to Color.rgb(100, 20, 20)).forEach { style -> addAction(style.first) { graphicBackground = style.second; renderGraphic() } }\n            addAction("Add Attention Mark") { graphicMark = "⚡"; renderGraphic() }\n        }
         listOf("Square Post", "Story / Reel", "Landscape Banner").forEach { format ->
             addAction(format) {
                 graphicFormat = format
@@ -296,7 +298,7 @@ class MainActivity : Activity() {
         renderGraphic()
     }
 
-    private fun renderGraphic() {
+    private fun screenTitleForGraphic(): String = when {\n        graphicTitle == "BRAND NAME" -> "Logo Maker"\n        graphicFormat == "Landscape Banner" && graphicTitle == "VIDEO TITLE" -> "Thumbnail Maker"\n        else -> "Graphic Design"\n    }\n\n    private fun renderGraphic() {
         val width = if (graphicFormat == "Story / Reel") 720 else 1080
         val height = when (graphicFormat) {
             "Story / Reel" -> 1280
@@ -305,7 +307,7 @@ class MainActivity : Activity() {
         }
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(graphicBackground)
+        if (graphicTransparent) canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR) else canvas.drawColor(graphicBackground)
         val photo = originalBitmap
         if (photo != null) {
             val scale = maxOf(width.toFloat() / photo.width, height.toFloat() / photo.height)
@@ -330,11 +332,11 @@ class MainActivity : Activity() {
             textSize = width * 0.038f
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         }
-        val title = graphicTitle.ifBlank { "YOUR TITLE" }.take(32)
+        val title = graphicTitle.ifBlank { "YOUR TITLE" }.take(32)\n        if (graphicTransparent) {\n            val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gold; textSize = width * 0.25f; textAlign = Paint.Align.CENTER }\n            canvas.drawText(graphicMark, width / 2f, height * 0.43f, markPaint)\n        } else if (graphicFormat == "Landscape Banner" && graphicMark.isNotBlank()) {\n            val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gold; textSize = width * 0.12f; textAlign = Paint.Align.RIGHT }\n            canvas.drawText(graphicMark, width * 0.91f, height * 0.28f, markPaint)\n        }
         val subtitle = graphicSubtitle.ifBlank { "Add your message here" }.take(70)
         val titleX = width * 0.09f
         val titleY = height * if (photo != null) 0.72f else 0.55f
-        canvas.drawText(title, titleX, titleY, heading)
+        if (screenTitleForGraphic() == "Logo Maker") {\n            heading.textAlign = Paint.Align.CENTER\n            canvas.drawText(title, width / 2f, height * 0.70f, heading)\n            canvas.drawText(subtitle, width / 2f, height * 0.78f, sub)\n        } else {\n            canvas.drawText(title, titleX, titleY, heading)\n            canvas.drawText(subtitle, titleX, titleY + height * 0.075f, sub)\n        }
         canvas.drawText(subtitle, titleX, titleY + height * 0.075f, sub)
         canvas.drawText("WAHII DIGITAL STUDIO", titleX, height * 0.91f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; alpha = 210; textSize = width * 0.022f })
