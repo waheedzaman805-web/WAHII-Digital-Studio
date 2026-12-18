@@ -134,7 +134,7 @@ class MainActivity : Activity() {
                 addAction("Choose a photo") { choosePhoto() }
                 addText("This workspace is being developed in stages. Photo editing tools are available in Photo Editor.", 13f, Color.LTGRAY, false, 0, 12)
             }
-            "My Projects" -> addText("Project library and local save management are planned for the next development stage.", 14f, Color.LTGRAY, false, 0, 12)
+            "My Projects" -> showMyProjects()
             "3D Library" -> addText("Licensed, lightweight offline model packs will be added after the core editor.", 14f, Color.LTGRAY, false, 0, 12)
             else -> addText("Timeline editing and MP4 export are planned for a later stage.", 14f, Color.LTGRAY, false, 0, 12)
         }
@@ -167,6 +167,7 @@ class MainActivity : Activity() {
         addAction("Text Colour: Black") { overlayColor = Color.BLACK; renderEdits() }
         addAction("Undo") { undoEdit() }
         addAction("Redo") { redoEdit() }
+        addAction("Save to My Projects") { saveCurrentProject("Photo") }
         addAction("SAVE PHOTO") { savePhoto() }
         addAction("Back to Home") { showHome() }
         renderEdits()
@@ -256,6 +257,7 @@ class MainActivity : Activity() {
             graphicSubtitle = subtitleInput.text.toString()
             renderGraphic()
         }
+        addAction("Save Design to My Projects") { graphicTitle = titleInput.text.toString(); graphicSubtitle = subtitleInput.text.toString(); renderGraphic(); saveCurrentProject(screenTitle) }
         addAction("Save Design as PNG") {
             graphicTitle = titleInput.text.toString()
             graphicSubtitle = subtitleInput.text.toString()
@@ -442,6 +444,91 @@ class MainActivity : Activity() {
         }
     }
 
+
+
+    private fun projectFolder(): File {
+        val folder = File(filesDir, "wahii_projects")
+        if (!folder.exists()) folder.mkdirs()
+        return folder
+    }
+
+    private fun saveCurrentProject(kind: String) {
+        val bitmap = editedBitmap ?: return noPhoto()
+        try {
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val file = File(projectFolder(), "${kind.replace(" ", "_")}_$stamp.png")
+            FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            Toast.makeText(this, "Saved in My Projects on this phone.", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Project could not be saved: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showMyProjects() {
+        baseScreen("MY PROJECTS")
+        addText("Projects are stored privately on this device. They remain available offline.", 13f, Color.LTGRAY, false, 0, 12)
+        val files = projectFolder().listFiles()?.filter { it.isFile && it.extension.lowercase(Locale.US) == "png" }?.sortedByDescending { it.lastModified() } ?: emptyList()
+        if (files.isEmpty()) {
+            addText("No saved projects yet. Open Photo Editor or a Design workspace and tap Save to My Projects.", 14f, soft, false, 0, 14)
+        } else {
+            files.forEach { file ->
+                addAction(file.nameWithoutExtension.replace('_', ' ')) { showProjectActions(file) }
+            }
+        }
+        addAction("Back to Home") { showHome() }
+    }
+
+    private fun showProjectActions(file: File) {
+        val actions = arrayOf("Open project", "Rename project", "Delete project", "Cancel")
+        AlertDialog.Builder(this).setTitle(file.nameWithoutExtension.replace('_', ' '))
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> openProject(file)
+                    1 -> renameProject(file)
+                    2 -> AlertDialog.Builder(this).setTitle("Delete this project?")
+                        .setMessage("This cannot be undone.")
+                        .setPositiveButton("Delete") { _, _ ->
+                            file.delete()
+                            showMyProjects()
+                        }.setNegativeButton("Cancel", null).show()
+                }
+            }.show()
+    }
+
+    private fun openProject(file: File) {
+        try {
+            val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: throw IllegalStateException("Image could not be opened")
+            originalBitmap = bitmap.copy(Bitmap.Config.ARGB_8888, true)
+            overlayText = ""
+            brightnessValue = 0
+            contrastValue = 100
+            saturationValue = 100
+            warmthValue = 0
+            grayscale = false
+            undoStack.clear()
+            redoStack.clear()
+            showPhotoEditor()
+            Toast.makeText(this, "Project opened.", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Could not open project: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun renameProject(file: File) {
+        val field = EditText(this).apply { setText(file.nameWithoutExtension); setSingleLine(true) }
+        AlertDialog.Builder(this).setTitle("Rename project").setView(field)
+            .setPositiveButton("Save") { _, _ ->
+                val safeName = field.text.toString().trim().replace(Regex("[^A-Za-z0-9 _-]"), "").replace(' ', '_').take(48)
+                if (safeName.isNotBlank()) {
+                    val target = File(file.parentFile, "$safeName.png")
+                    if (target.exists()) Toast.makeText(this, "A project with that name already exists.", Toast.LENGTH_SHORT).show()
+                    else {
+                        file.renameTo(target)
+                        showMyProjects()
+                    }
+                }
+            }.setNegativeButton("Cancel", null).show()
+    }
 
     private fun rememberEdit() {
         val current = originalBitmap ?: return
