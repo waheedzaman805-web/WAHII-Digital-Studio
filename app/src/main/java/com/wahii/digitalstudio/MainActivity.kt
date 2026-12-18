@@ -57,7 +57,7 @@ class MainActivity : Activity() {
     private var graphicSubtitle = "Add your message here"
     private var graphicFormat = "Square Post"
     private var graphicMark = "✦"
-    private var graphicTransparent = false
+    private var graphicTransparent = false\n    private var depthAmount = 18
 
     private val sections = listOf(
         "Photo Editor" to "Edit photos with practical offline tools.",
@@ -130,7 +130,7 @@ class MainActivity : Activity() {
 
     private fun openSection(name: String, description: String) {
         if (name == "Photo Editor") { showPhotoEditor(); return }
-        if (name == "Video Editor" || name == "3D Video Editor") { showVideoWorkspace(name); return }
+        if (name == "Video Editor" || name == "3D Video Editor") { showVideoWorkspace(name); return }\n        if (name == "3D Photo Studio") { showDepthStudio(); return }\n        if (name == "3D Library") { show3DLibrary(); return }
         if (name == "Graphic Design" || name == "Logo Maker" || name == "Thumbnail Maker") { showGraphicDesign(name); return }
         baseScreen(name)
         addText(description, 16f, soft, false, 0, 18)
@@ -146,6 +146,61 @@ class MainActivity : Activity() {
         addAction("Back to Home") { showHome() }
     }
 
+
+
+    private fun showDepthStudio() {
+        isGraphicMode = false
+        baseScreen("3D PHOTO STUDIO")
+        addText("Create a layered 2.5D depth-style photo effect offline. This creates a still PNG, not an animated 3D video.", 13f, Color.LTGRAY, false, 0, 12)
+        preview = ImageView(this).apply { setBackgroundColor(Color.BLACK); scaleType = ImageView.ScaleType.FIT_CENTER; adjustViewBounds = true }
+        root.addView(preview, LinearLayout.LayoutParams(-1, dp(280)).apply { bottomMargin = dp(12) })
+        addAction("＋ Import Photo") { choosePhoto() }
+        addText("Depth strength", 14f, soft, true, 0, 4)
+        addEditorSlider("Depth", 4, 40, depthAmount) { depthAmount = it }
+        addAction("Create 2.5D Depth Image") { createDepthImage() }
+        addAction("Save Depth Image") { saveGraphic() }
+        addAction("Save to My Projects") { saveCurrentProject("Depth_Studio") }
+        addAction("Back to Home") { showHome() }
+    }
+
+    private fun createDepthImage() {
+        val source = originalBitmap ?: return noPhoto()
+        val w = source.width
+        val h = source.height
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        canvas.drawColor(Color.rgb(18, 18, 22))
+        val layers = 5
+        for (i in layers downTo 1) {
+            val scale = 1f + (layers - i) * 0.008f
+            val sw = w * scale
+            val sh = h * scale
+            val dx = (layers - i) * depthAmount * 0.35f
+            val dy = (layers - i) * depthAmount * 0.18f
+            val rect = android.graphics.RectF((w - sw) / 2f + dx, (h - sh) / 2f + dy, (w + sw) / 2f + dx, (h + sh) / 2f + dy)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = if (i == 1) 255 else 28 + (layers - i) * 12 }
+            canvas.drawBitmap(source, null, rect, paint)
+        }
+        val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gold; style = Paint.Style.STROKE; strokeWidth = maxOf(3f, w * 0.004f) }
+        canvas.drawRect(w * 0.015f, h * 0.015f, w * 0.985f, h * 0.985f, frame)
+        editedBitmap = out
+        preview?.setImageBitmap(out)
+        Toast.makeText(this, "2.5D depth-style still image created.", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun show3DLibrary() {
+        baseScreen("3D LIBRARY")
+        addText("Offline starter catalogue of 3D-style product concepts. These are editable visual mockups, not downloadable 3D mesh models.", 13f, Color.LTGRAY, false, 0, 12)
+        val categories = listOf("Perfumes", "Watches", "Shoes", "Clothing", "Electronics", "Cosmetics", "Furniture", "Cars", "Toys", "Food & Drinks", "Home Products", "Plants & Decor")
+        categories.forEach { category ->
+            addAction(category) {
+                AlertDialog.Builder(this).setTitle(category)
+                    .setMessage("This category is reserved for licensed, real 3D model packs. The current app includes a starter catalogue only; no mesh download is bundled yet.")
+                    .setPositiveButton("OK", null).show()
+            }
+        }
+        addAction("Back to Home") { showHome() }
+    }
 
     private fun showVideoWorkspace(title: String) {
         baseScreen(title.uppercase(Locale.US))
