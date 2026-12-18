@@ -153,7 +153,11 @@ class MainActivity : Activity() {
         val value = TextView(this).apply { text = initial.toString(); textSize = 12f; setTextColor(gold); gravity = Gravity.END }
         line.addView(name, LinearLayout.LayoutParams(0, dp(26), 1f)); line.addView(value, LinearLayout.LayoutParams(dp(44), dp(26)))
         root.addView(line)
-        val seek = SeekBar(this).apply { max = max - min; progress = (initial - min).coerceIn(0, max); progressTintList = android.content.res.ColorStateList.valueOf(gold); thumbTintList = android.content.res.ColorStateList.valueOf(gold) }
+        val seek = SeekBar(this)
+        seek.max = max - min
+        seek.progress = (initial - min).coerceIn(0, max - min)
+        seek.progressTintList = android.content.res.ColorStateList.valueOf(gold)
+        seek.thumbTintList = android.content.res.ColorStateList.valueOf(gold)
         root.addView(seek, LinearLayout.LayoutParams(-1, dp(38)))
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { val v = p + min; value.text = v.toString(); if (fromUser && originalBitmap != null) changed(v) }
