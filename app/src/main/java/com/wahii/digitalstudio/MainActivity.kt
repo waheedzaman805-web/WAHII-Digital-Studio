@@ -67,6 +67,10 @@ class MainActivity : Activity() {
     private var graphicTransparent = false
     private var graphicWorkspace = "Graphic Design"
     private var depthAmount = 18
+    private var productType = "Perfume"
+    private var productTint = Color.rgb(190, 145, 45)
+    private var productBackdrop = Color.rgb(25, 25, 30)
+    private var productRotation = 0
 
     private val sections = listOf(
         "Photo Editor" to "Edit photos with practical offline tools.",
@@ -139,7 +143,8 @@ class MainActivity : Activity() {
 
     private fun openSection(name: String, description: String) {
         if (name == "Photo Editor") { showPhotoEditor(); return }
-        if (name == "Video Editor" || name == "3D Video Editor") { showVideoWorkspace(name); return }
+        if (name == "3D Video Editor") { showProductSceneStudio(); return }
+        if (name == "Video Editor") { showVideoWorkspace(name); return }
         if (name == "3D Photo Studio") { showDepthStudio(); return }
         if (name == "3D Library") { show3DLibrary(); return }
         if (name == "Graphic Design" || name == "Logo Maker" || name == "Thumbnail Maker") { showGraphicDesign(name); return }
@@ -211,6 +216,86 @@ class MainActivity : Activity() {
             }
         }
         addAction("Back to Home") { showHome() }
+    }
+
+
+    private fun showProductSceneStudio() {
+        baseScreen("3D PRODUCT STUDIO")
+        addText("Create an offline 3D-style product showcase image. This is a rendered mockup, not a true animated 3D video editor yet.", 13f, Color.LTGRAY, false, 0, 12)
+        preview = ImageView(this).apply { setBackgroundColor(Color.BLACK); scaleType = ImageView.ScaleType.FIT_CENTER; adjustViewBounds = true }
+        root.addView(preview, LinearLayout.LayoutParams(-1, dp(300)).apply { bottomMargin = dp(12) })
+        addText("Choose product model", 14f, soft, true, 0, 5)
+        listOf("Perfume", "Watch", "Shoe", "Gift Box", "Smartphone").forEach { model ->
+            addAction(model) { productType = model; renderProductScene() }
+        }
+        addText("Material colour", 14f, soft, true, 0, 5)
+        listOf("Gold" to Color.rgb(190, 145, 45), "Silver" to Color.rgb(170, 180, 190), "Black" to Color.rgb(35, 35, 40), "Red" to Color.rgb(155, 35, 45), "Blue" to Color.rgb(35, 95, 165)).forEach { pair ->
+            addAction(pair.first) { productTint = pair.second; renderProductScene() }
+        }
+        addText("Scene background", 14f, soft, true, 0, 5)
+        listOf("Dark" to Color.rgb(25, 25, 30), "Navy" to Color.rgb(15, 30, 65), "Purple" to Color.rgb(55, 25, 75), "Cream" to Color.rgb(225, 215, 190)).forEach { pair ->
+            addAction(pair.first) { productBackdrop = pair.second; renderProductScene() }
+        }
+        addAction("Rotate Left") { productRotation = (productRotation - 15) % 360; renderProductScene() }
+        addAction("Rotate Right") { productRotation = (productRotation + 15) % 360; renderProductScene() }
+        addAction("Render Product Showcase PNG") { renderProductScene(); saveGraphic() }
+        addAction("Save to My Projects") { renderProductScene(); saveCurrentProject("3D_Product") }
+        addAction("Back to Home") { showHome() }
+        renderProductScene()
+    }
+
+    private fun renderProductScene() {
+        val w = 1080
+        val h = 1080
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(productBackdrop)
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.RadialGradient(w * 0.5f, h * 0.46f, w * 0.48f, intArrayOf(Color.argb(85, 255, 255, 255), Color.TRANSPARENT), null, android.graphics.Shader.TileMode.CLAMP)
+        }
+        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), glow)
+        val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(90, 0, 0, 0); setShadowLayer(35f, 0f, 22f, Color.BLACK) }
+        canvas.drawOval(w * 0.23f, h * 0.76f, w * 0.77f, h * 0.84f, shadow)
+        canvas.save()
+        canvas.rotate(productRotation.toFloat(), w / 2f, h * 0.48f)
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.LinearGradient(w * 0.32f, 0f, w * 0.68f, 0f, intArrayOf(Color.WHITE, productTint, Color.BLACK), null, android.graphics.Shader.TileMode.CLAMP)
+        }
+        val darkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(35, 35, 38) }
+        when (productType) {
+            "Perfume" -> {
+                canvas.drawRoundRect(w * 0.37f, h * 0.30f, w * 0.63f, h * 0.72f, 38f, 38f, bodyPaint)
+                canvas.drawRoundRect(w * 0.43f, h * 0.22f, w * 0.57f, h * 0.31f, 10f, 10f, darkPaint)
+                canvas.drawRect(w * 0.45f, h * 0.18f, w * 0.55f, h * 0.23f, bodyPaint)
+            }
+            "Watch" -> {
+                canvas.drawRoundRect(w * 0.43f, h * 0.18f, w * 0.57f, h * 0.80f, 35f, 35f, bodyPaint)
+                canvas.drawCircle(w * 0.5f, h * 0.49f, w * 0.19f, bodyPaint)
+                canvas.drawCircle(w * 0.5f, h * 0.49f, w * 0.145f, darkPaint)
+                canvas.drawCircle(w * 0.5f, h * 0.49f, w * 0.11f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 8f })
+            }
+            "Shoe" -> {
+                val path = android.graphics.Path().apply { moveTo(w * 0.22f, h * 0.60f); lineTo(w * 0.43f, h * 0.48f); lineTo(w * 0.57f, h * 0.58f); lineTo(w * 0.78f, h * 0.64f); lineTo(w * 0.82f, h * 0.72f); lineTo(w * 0.20f, h * 0.72f); close() }
+                canvas.drawPath(path, bodyPaint)
+                canvas.drawRoundRect(w * 0.20f, h * 0.70f, w * 0.83f, h * 0.75f, 18f, 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            }
+            "Gift Box" -> {
+                canvas.drawRect(w * 0.30f, h * 0.34f, w * 0.70f, h * 0.70f, bodyPaint)
+                canvas.drawRect(w * 0.27f, h * 0.30f, w * 0.73f, h * 0.38f, darkPaint)
+                canvas.drawRect(w * 0.47f, h * 0.30f, w * 0.53f, h * 0.70f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gold })
+            }
+            else -> {
+                canvas.drawRoundRect(w * 0.34f, h * 0.22f, w * 0.66f, h * 0.76f, 48f, 48f, bodyPaint)
+                canvas.drawRoundRect(w * 0.36f, h * 0.25f, w * 0.64f, h * 0.71f, 36f, 36f, darkPaint)
+                canvas.drawCircle(w * 0.5f, h * 0.73f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            }
+        }
+        canvas.restore()
+        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 58f; textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+        canvas.drawText(productType.uppercase(Locale.US), w / 2f, h * 0.90f, label)
+        canvas.drawText("WAHII PRODUCT STUDIO", w / 2f, h * 0.95f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gold; textSize = 28f; textAlign = Paint.Align.CENTER })
+        editedBitmap = bitmap
+        preview?.setImageBitmap(bitmap)
     }
 
     private fun showVideoWorkspace(title: String) {
