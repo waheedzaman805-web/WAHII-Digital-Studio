@@ -83,23 +83,42 @@ class MainActivity : Activity() {
 
     private fun showHome() {
         baseScreen("WAHII")
-        addText("DIGITAL STUDIO", 13f, soft, true, 0, 4)
-        addText("Your creative workspace", 14f, Color.LTGRAY, false, 0, 18)
-        addText("Choose a studio", 18f, soft, true, 0, 10)
-        sections.forEachIndexed { index, item ->
-            val button = Button(this).apply {
-                text = "${index + 1}.  ${item.first}"
-                textSize = 15f
-                isAllCaps = false
-                setTextColor(gold)
+        addText("DIGITAL STUDIO  /  CREATIVE SUITE", 12f, soft, true, 0, 5)
+        addText("Make something brilliant.", 22f, Color.WHITE, true, 0, 14)
+        val banner = TextView(this).apply {
+            text = "YOUR IDEAS. YOUR STUDIO.\\nPHOTO  •  VIDEO  •  3D  •  DESIGN"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            setBackgroundColor(Color.rgb(57, 44, 17))
+        }
+        root.addView(banner, LinearLayout.LayoutParams(-1, dp(104)).apply { bottomMargin = dp(18) })
+        addText("EXPLORE TOOLS", 12f, gold, true, 0, 9)
+        sections.forEach { item ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(12), dp(14), dp(10))
                 setBackgroundColor(panel)
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(16), 0, dp(12), 0)
                 setOnClickListener { openSection(item.first, item.second) }
             }
-            root.addView(button, LinearLayout.LayoutParams(-1, dp(56)).apply { bottomMargin = dp(8) })
+            val heading = TextView(this).apply {
+                text = "✦   " + item.first
+                textSize = 16f
+                setTextColor(gold)
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            }
+            val desc = TextView(this).apply {
+                text = item.second
+                textSize = 12f
+                setTextColor(Color.LTGRAY)
+                setPadding(dp(27), dp(4), 0, 0)
+            }
+            card.addView(heading)
+            card.addView(desc)
+            root.addView(card, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
         }
-        addText("OFFLINE-FIRST • PROJECTS ON YOUR PHONE", 10f, Color.LTGRAY, true, 0, 8)
+        addText("OFFLINE FIRST  •  SAVED ON YOUR PHONE", 10f, Color.LTGRAY, true, 0, 8)
     }
 
     private fun openSection(name: String, description: String) {
