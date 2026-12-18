@@ -47,7 +47,7 @@ class MainActivity : Activity() {
     private var saturationValue = 100
     private var warmthValue = 0
     private var grayscale = false
-    private var overlayText = ""
+    private var overlayText = ""\n    private var overlaySticker = ""\n    private var frameEnabled = false
     private val undoStack = ArrayDeque<Bitmap>()
     private val redoStack = ArrayDeque<Bitmap>()
     private var overlayColor = Color.WHITE
@@ -247,7 +247,7 @@ class MainActivity : Activity() {
         addAction("Rotate 90°") { rotatePhoto() }
         addAction("Crop to Square") { cropSquare() }
         addAction("Flip Horizontal") { flipPhoto() }
-        addAction("Add Text Overlay") { askOverlayText() }
+        addAction("Add Text Overlay") { askOverlayText() }\n        addAction("Sticker: Star") { overlaySticker = "★"; renderEdits() }\n        addAction("Sticker: Heart") { overlaySticker = "♥"; renderEdits() }\n        addAction("Sticker: Sparkle") { overlaySticker = "✦"; renderEdits() }\n        addAction("Toggle Gold Frame") { frameEnabled = !frameEnabled; renderEdits() }\n        addAction("Clear Text / Sticker") { overlayText = ""; overlaySticker = ""; frameEnabled = false; renderEdits() }
         addAction("Text Colour: White") { overlayColor = Color.WHITE; renderEdits() }
         addAction("Text Colour: Gold") { overlayColor = gold; renderEdits() }
         addAction("Text Colour: Black") { overlayColor = Color.BLACK; renderEdits() }
