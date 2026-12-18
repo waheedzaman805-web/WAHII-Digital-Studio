@@ -46,6 +46,9 @@ class MainActivity : Activity() {
     private var warmthValue = 0
     private var grayscale = false
     private var overlayText = ""
+    private val undoStack = ArrayDeque<Bitmap>()
+    private val redoStack = ArrayDeque<Bitmap>()
+    private var overlayColor = Color.WHITE
     private var isGraphicMode = false
     private var graphicBackground = Color.rgb(35, 35, 55)
     private var graphicTitle = "YOUR TITLE"
@@ -123,7 +126,7 @@ class MainActivity : Activity() {
 
     private fun openSection(name: String, description: String) {
         if (name == "Photo Editor") { showPhotoEditor(); return }
-        if (name == "Graphic Design" || name == "Logo Maker" || name == "Thumbnail Maker") { showGraphicDesign(); return }
+        if (name == "Graphic Design" || name == "Logo Maker" || name == "Thumbnail Maker") { showGraphicDesign(name); return }
         baseScreen(name)
         addText(description, 16f, soft, false, 0, 18)
         when (name) {
@@ -159,6 +162,11 @@ class MainActivity : Activity() {
         addAction("Crop to Square") { cropSquare() }
         addAction("Flip Horizontal") { flipPhoto() }
         addAction("Add Text Overlay") { askOverlayText() }
+        addAction("Text Colour: White") { overlayColor = Color.WHITE; renderEdits() }
+        addAction("Text Colour: Gold") { overlayColor = gold; renderEdits() }
+        addAction("Text Colour: Black") { overlayColor = Color.BLACK; renderEdits() }
+        addAction("Undo") { undoEdit() }
+        addAction("Redo") { redoEdit() }
         addAction("SAVE PHOTO") { savePhoto() }
         addAction("Back to Home") { showHome() }
         renderEdits()
@@ -185,13 +193,14 @@ class MainActivity : Activity() {
 
     private fun flipPhoto() {
         val source = originalBitmap ?: return noPhoto()
+        rememberEdit()
         val matrix = android.graphics.Matrix().apply { preScale(-1f, 1f) }
         originalBitmap = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
         renderEdits()
     }
 
-    private fun showGraphicDesign() {
-        baseScreen("Graphic Design")
+    private fun showGraphicDesign(screenTitle: String = "Graphic Design") {
+        baseScreen(screenTitle)
         addText("Create a square social post or promotional poster. Works offline.", 13f, Color.LTGRAY, false, 0, 12)
         preview = ImageView(this).apply {
             setBackgroundColor(panel)
@@ -372,7 +381,7 @@ class MainActivity : Activity() {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter = ColorMatrixColorFilter(matrix) }
         Canvas(output).drawBitmap(source, 0f, 0f, paint)
         if (overlayText.isNotBlank()) {
-            val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = (output.width * 0.075f).coerceIn(28f, 100f); setShadowLayer(5f, 2f, 2f, Color.BLACK); typeface = android.graphics.Typeface.create("sans-serif-bold", android.graphics.Typeface.BOLD) }
+            val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = overlayColor; textSize = (output.width * 0.075f).coerceIn(28f, 100f); setShadowLayer(5f, 2f, 2f, Color.BLACK); typeface = android.graphics.Typeface.create("sans-serif-bold", android.graphics.Typeface.BOLD) }
             Canvas(output).drawText(overlayText, 24f, output.height - 36f, tp)
         }
         editedBitmap = output; preview?.setImageBitmap(output)
@@ -380,6 +389,7 @@ class MainActivity : Activity() {
 
     private fun rotatePhoto() {
         val source = originalBitmap ?: return noPhoto()
+        rememberEdit()
         val matrix = android.graphics.Matrix().apply { postRotate(90f) }
         originalBitmap = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
         renderEdits()
@@ -387,6 +397,7 @@ class MainActivity : Activity() {
 
     private fun cropSquare() {
         val source = originalBitmap ?: return noPhoto()
+        rememberEdit()
         val side = minOf(source.width, source.height)
         val x = (source.width - side) / 2
         val y = (source.height - side) / 2
@@ -398,7 +409,7 @@ class MainActivity : Activity() {
         if (originalBitmap == null) return noPhoto()
         val field = EditText(this).apply { hint = "Enter text for your photo"; setText(overlayText) }
         AlertDialog.Builder(this).setTitle("Add text").setView(field)
-            .setPositiveButton("Apply") { _, _ -> overlayText = field.text.toString(); renderEdits() }
+            .setPositiveButton("Apply") { _, _ -> rememberEdit(); overlayText = field.text.toString(); renderEdits() }
             .setNegativeButton("Cancel", null).show()
     }
 
@@ -429,6 +440,34 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             Toast.makeText(this, "Could not save photo: ${e.message}", Toast.LENGTH_LONG).show()
         }
+    }
+
+
+    private fun rememberEdit() {
+        val current = originalBitmap ?: return
+        if (undoStack.size >= 12) undoStack.removeFirst()
+        undoStack.addLast(current.copy(Bitmap.Config.ARGB_8888, true))
+        redoStack.clear()
+    }
+
+    private fun undoEdit() {
+        if (undoStack.isEmpty()) {
+            Toast.makeText(this, "Nothing to undo yet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        originalBitmap?.let { if (redoStack.size >= 12) redoStack.removeFirst(); redoStack.addLast(it.copy(Bitmap.Config.ARGB_8888, true)) }
+        originalBitmap = undoStack.removeLast()
+        renderEdits()
+    }
+
+    private fun redoEdit() {
+        if (redoStack.isEmpty()) {
+            Toast.makeText(this, "Nothing to redo yet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        originalBitmap?.let { if (undoStack.size >= 12) undoStack.removeFirst(); undoStack.addLast(it.copy(Bitmap.Config.ARGB_8888, true)) }
+        originalBitmap = redoStack.removeLast()
+        renderEdits()
     }
 
     private fun noPhoto() {
