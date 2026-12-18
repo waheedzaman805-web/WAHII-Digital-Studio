@@ -302,7 +302,8 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Could not save design: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
-\n    private fun choosePhoto() {
+
+    private fun choosePhoto() {
         val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }
         try {
             startActivityForResult(Intent.createChooser(intent, "Choose an image"), 101)
