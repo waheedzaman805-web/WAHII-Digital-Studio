@@ -381,7 +381,16 @@ class MainActivity : Activity() {
     @Deprecated("Legacy result callback kept for Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 102 && resultCode == RESULT_OK && data?.data != null) {\n            val uri = data.data!!\n            videoPreview?.apply {\n                setVideoURI(uri)\n                setMediaController(MediaController(this@MainActivity).also { it.setAnchorView(this) })\n                tag = uri\n                Toast.makeText(this@MainActivity, "Video loaded. Use Play to preview.", Toast.LENGTH_SHORT).show()\n            }\n        }\n        if (requestCode == 101 && resultCode == RESULT_OK && data?.data != null) {
+        if (requestCode == 102 && resultCode == RESULT_OK && data?.data != null) {
+            val uri = data.data!!
+            videoPreview?.apply {
+                setVideoURI(uri)
+                setMediaController(MediaController(this@MainActivity).also { it.setAnchorView(this) })
+                tag = uri
+                Toast.makeText(this@MainActivity, "Video loaded. Use Play to preview.", Toast.LENGTH_SHORT).show()
+            }
+        }
+        if (requestCode == 101 && resultCode == RESULT_OK && data?.data != null) {
             try {
                 val source = contentResolver.openInputStream(data.data!!)?.use {
                     val options = BitmapFactory.Options().apply { inSampleSize = 2 }
