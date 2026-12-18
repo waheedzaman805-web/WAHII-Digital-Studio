@@ -370,6 +370,8 @@ class MainActivity : Activity() {
                 val buffer = java.nio.ByteBuffer.allocate(2 * 1024 * 1024)
                 val startUs = (startSeconds * 1_000_000.0).toLong()
                 val endUs = (endSeconds * 1_000_000.0).toLong()
+                extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                val baseTimeUs = extractor.sampleTime.coerceAtLeast(0L)
                 var wroteSamples = 0
                 while (true) {
                     val sampleTime = extractor.sampleTime
@@ -381,7 +383,7 @@ class MainActivity : Activity() {
                         val size = extractor.readSampleData(buffer, 0)
                         if (size < 0) break
                         if (sampleTime >= startUs) {
-                            info.set(0, size, sampleTime - startUs, extractor.sampleFlags)
+                            info.set(0, size, sampleTime - baseTimeUs, extractor.sampleFlags)
                             muxer.writeSampleData(targetTrack, buffer, info)
                             wroteSamples++
                         }
