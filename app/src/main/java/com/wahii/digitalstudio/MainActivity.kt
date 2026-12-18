@@ -122,10 +122,8 @@ class MainActivity : Activity() {
     }
 
     private fun openSection(name: String, description: String) {
-        if (name == "Photo Editor") {
-            showPhotoEditor()
-            return
-        }
+        if (name == "Photo Editor") { showPhotoEditor(); return }
+        if (name == "Graphic Design" || name == "Logo Maker" || name == "Thumbnail Maker") { showGraphicDesign(); return }
         baseScreen(name)
         addText(description, 16f, soft, false, 0, 18)
         when (name) {
