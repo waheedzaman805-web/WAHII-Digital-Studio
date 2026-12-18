@@ -28,3 +28,6 @@ This is the initial Android project scaffold. It includes the Dark Gold home scr
 
 ## Build
 GitHub Actions builds a debug APK on pushes to the main branch and can also be started manually from the Actions tab.
+
+## Build verification
+The initial CI run is being triggered to verify that the Android scaffold compiles before adding editor features.
