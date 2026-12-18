@@ -60,6 +60,7 @@ class MainActivity : Activity() {
     private var graphicFormat = "Square Post"
     private var graphicMark = "✦"
     private var graphicTransparent = false
+    private var graphicWorkspace = "Graphic Design"
     private var depthAmount = 18
 
     private val sections = listOf(
@@ -372,11 +373,7 @@ class MainActivity : Activity() {
         renderGraphic()
     }
 
-    private fun screenTitleForGraphic(): String = when {
-        graphicTitle == "BRAND NAME" -> "Logo Maker"
-        graphicFormat == "Landscape Banner" && graphicTitle == "VIDEO TITLE" -> "Thumbnail Maker"
-        else -> "Graphic Design"
-    }
+    private fun screenTitleForGraphic(): String = graphicWorkspace
 
     private fun renderGraphic() {
         val width = if (graphicFormat == "Story / Reel") 720 else 1080
